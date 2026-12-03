@@ -41,7 +41,7 @@ class HttpUserRepository implements UserRepository {
       return (items: fresh, fromCache: false);
     } on NoConnectionException {
       final saved = await _cache.load();
-      if (saved == null) rethrow; // honest Offline screen
+      if (saved == null) rethrow; 
       return (items: saved, fromCache: true);
     }
   }
