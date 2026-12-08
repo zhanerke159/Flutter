@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/api/api_client.dart';
+import 'core/env.dart';
 import 'core/storage/secure_store.dart';
 import 'features/auth/auth_model.dart';
 import 'features/settings/settings_model.dart';
@@ -23,10 +25,15 @@ Future<void> main() async {
   final city = await prefs.getString('cityFilter'); // String?
   final avatarPath = await prefs.getString('avatarPath'); // String?
 
+  // Debug only: a tester's host. In release it is never read.
+  final devHost = kDebugMode ? await prefs.getString('devHost') : null;
+  final host = (devHost == null || devHost.isEmpty) ? Env.host : devHost;
+
   final store = SecureStore();
   final token = await store.readToken(); // String?
 
-  final api = ApiClient(http.Client(), store);
+  // NOTE: ApiClient must accept `host` (needs a small change in api_client.dart).
+  final api = ApiClient(http.Client(), store, host: host);
   final repo = UserRepository(api, UsersCache());
 
   runApp(
@@ -39,6 +46,7 @@ Future<void> main() async {
             dark: dark,
             city: city,
             avatarPath: avatarPath,
+            devHost: devHost,
           ),
         ),
         ChangeNotifierProvider(create: (_) => AuthModel(store, token: token)),
