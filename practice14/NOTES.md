@@ -1,133 +1,122 @@
 # NOTES.md — Practice 14: Ship It
 
-Application: `users` (`kz.zhanerke.users`). Fill in everything marked with `<<...>>` after completing the corresponding tasks.
+App: users (`kz.zhanerke.users`). Replace everything in `<<...>>` with your own result once you have done it, and delete this line.
 
-## Level 1: Identity and Version
+## Level 1: Identity and version
 
-`version: 1.0.0+1` in `pubspec.yaml` consists of two parts:
+`version: 1.0.0+1` in pubspec.yaml has two halves:
 
-- **`1.0.0` (versionName):** Human-readable version. This is what users see in the app store and in the About screen.
-- **`+1` (versionCode / build number):** An integer used by the app store to determine whether a new upload is newer than the previous one.
-- **You must increment `+N` with every upload.** If the build number does not increase, Google Play will reject the upload. Change `1.0.0` when there are user-visible changes.
+- **`1.0.0` (versionName)** is read by people. It is what they see in the store and on the About screen.
+- **`+1` (versionCode / build number)** is read by the store. It is an integer the store uses to decide that one upload is newer than another.
+- **The `+N` half must change on every upload.** If the build number does not go up, the store rejects the upload. `1.0.0` changes when something people can see changes.
 
-The `versionCode` and `versionName` values in `build.gradle.kts` are read from `pubspec.yaml` (`flutter.versionCode`, `flutter.versionName`). They should not be hardcoded manually.
+`versionCode` and `versionName` in `build.gradle.kts` are read from pubspec (`flutter.versionCode`, `flutter.versionName`) and never typed by hand.
 
-**Intentional failure test:** When `versionCode = 1` in Gradle and `+3` in `pubspec.yaml`, the About screen still displays `(1)`. <<Confirm that you reproduced this behavior and restored `flutter.versionCode` afterwards.>>
+Break-it-on-purpose check: with `versionCode = 1` hard-coded in Gradle and pubspec at `+3`, the About screen still says `(1)`. <<confirm you reproduced it and put flutter.versionCode back>>
 
-## Level 2: Signing Key
+## Level 2: The key
 
-- Upload key location: `C:\Users\Huawei\upload-keystore.jks` (outside the project).
-- Backup location: <<Where the backup is stored (cloud / USB drive, without the password).>>
-- The password is not stored in the repository. It is kept only in `android/key.properties` (listed in `.gitignore`) and in <<a password manager / a note outside the repository>>.
-- SHA-256 key fingerprint: `4C:01:11:9A:7C:D3:05:FA:5B:90:45:77:90:73:BC:4C:A7:CF:91:EE:2B:EA:C0:4A:51:7C:72:C5:8B:A3:59:C9`
+- The upload key lives outside the project: `C:\Users\Huawei\upload-keystore.jks`.
+- Backup: <<where the copy is (cloud / flash drive), no password>>.
+- The password is not in the repository. It is only in `android/key.properties` (which is in `.gitignore`) and in <<a password manager / a note outside the repository>>.
+- Key SHA-256 fingerprint: `4C:01:11:9A:7C:D3:05:FA:5B:90:45:77:90:73:BC:4C:A7:CF:91:EE:2B:EA:C0:4A:51:7C:72:C5:8B:A3:59:C9`
 
 Output of `keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk`:
 
-```text
-<<Paste the output here. It should contain your certificate details, not "Android Debug".>>
+On this APK `keytool -printcert -jarfile` prints `Not a signed jar file`. The APK is signed with APK Signature Scheme v2 (minSdk 24+), and keytool only reads the old v1 (jar) signature. So the check was done with `apksigner` from the Android SDK build-tools:
+
+```
+> apksigner verify --print-certs -v build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Number of signers: 1
+Signer #1 certificate DN: CN=Manapaly, OU=Zhan, O=kkk, L=Almaty, ST=Almaty, C=mm
+Signer #1 certificate SHA-256 digest: 4c01119a7cd305fa5b9045779073bc4ca7cf91ee2beac04a517c72c58ba359c9
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
 ```
 
-### What could a classmate do if the key and applicationId were stored in the repository?
+The SHA-256 matches the fingerprint of the `upload` key (`keytool -list`), so the release is signed with my key, not the debug key.
 
-They could build an APK using my `applicationId` and sign it with my key. Android would recognize this APK as an update to my application because it has the same application ID and signing certificate. This could allow them to distribute a fake version that replaces my application on users' devices or upload their own version to the store under my application's identity. If the password from `key.properties` were also stored there, they would not need to guess it.
+### What a classmate could do if the key and applicationId were committed
 
-### What does Play App Signing change?
+They could build an APK with my `applicationId` and sign it with my key. Android treats such a file as an update of my app (same signature, same id). That lets them publish a fake that installs over my app on users' phones, or upload their own version to the store in my name. If the password from `key.properties` were committed too, they would not even need to guess anything.
 
-Google stores the actual app signing key, while I keep only the upload key, which I use to authenticate my uploads. If the upload key is stolen or lost, it can be reset through Google Play support, and the application can continue receiving updates. Without Play App Signing, losing the signing key means that the application can no longer be updated.
+### What Play App Signing changes
 
-### Two commands that remove a file from Git history
+Google keeps the real app signing key, and I only hold an upload key that proves my uploads are mine. If the upload key is stolen or lost, it can be reset through Google support and I can keep updating the app. Without Play App Signing, losing the key means the app can never be updated again.
 
-```bash
+### Two commands that scrub a file from git history
+
+```
 git filter-repo --path android/key.properties --invert-paths
 git push --force
 ```
 
-Alternatives include `git filter-branch` and BFG Repo-Cleaner. However, if a key has ever been exposed in a public repository, it must be considered compromised. It should be replaced, not just removed from Git history.
+(`git filter-branch` or BFG Repo-Cleaner work instead of `git filter-repo`.) A key that was ever in a public repository must still be treated as compromised: it has to be replaced, not just removed from history.
 
 ## Level 3: Environments
 
-### Why can't the host switcher use `fromEnvironment`?
+### Why the host switch cannot be done with fromEnvironment
 
-`String.fromEnvironment` is evaluated at compile time. The value provided through `--dart-define` is inserted into the code as a constant (`const`) when the application is built. It cannot be changed after compilation.
+`String.fromEnvironment` is evaluated at compile time: the value from `--dart-define` is baked into the code as a constant (`const`) when the app is built. It cannot be changed after the build, but the switch in Settings has to change the host while the app is running. That is why it is stored in `shared_preferences` and not in `Env`.
 
-However, the Settings screen needs a switcher that can change the host while the application is running. Therefore, the selected host is stored in `shared_preferences` rather than in `Env`.
+### Why it must never be visible in a release build
 
-### Why should it not be available in release builds?
+If a release app lets the user type any host, anyone with the phone can point the app at their own server. They could then see the app's requests and answer them with fake data that looks real. So the tile is behind `if (kDebugMode)`, it does not exist in release, and the saved value is never read there.
 
-If users could enter any host in a release application, anyone with a phone could redirect the app's requests to their own server. They could then intercept requests and provide fake responses as if they were real data.
+### Checks
 
-For this reason, the host selection tile is placed inside `if (kDebugMode)`. It is not available in release builds, and the saved value is not read.
+- `grep -rn fromEnvironment lib/` (PowerShell: `Select-String -Path lib\*.dart -Pattern fromEnvironment -Recurse`) finds only `lib/core/env.dart`: <<confirm>>
+- `flutter run --dart-define=USE_FAKES=true` in airplane mode: two users, About shows the host, the app never touched the network: <<confirm>>
+- `--dart-define=ENV=staging --dart-define=API_HOST=example.invalid`: About shows both values and the list shows the Offline view: <<confirm>>
+- Release built without the env file (the list is empty and About tells you why): <<what you saw, or "not done">>
 
-### Verification
+## Level 4: Icon, splash, name
 
-- `grep -rn fromEnvironment lib/` (PowerShell: `Select-String -Path lib\*.dart -Pattern fromEnvironment -Recurse`) finds only `lib/core/env.dart`: <<Confirm.>>
+- Icon: three people silhouettes on a teal background (`#1E8881`), drawn with a script. Adaptive icon: foreground layer plus background colour. Android 12 splash: the icon inside a 768 circle on a 1152 image. The icon and name are visible on the emulator's home screen.
+- App name: `Users` (`android:label` and `CFBundleDisplayName`).
+- INTERNET is declared in the main manifest. The debug manifest declares it automatically, the release one does not. Without this line the release app cannot reach the network and shows the Offline view immediately (suspect number two in question 6 of the lecture). <<confirm you removed it and put it back, or "not done">>
 
-- `flutter run --dart-define=USE_FAKES=true` in airplane mode: two users are displayed, About shows the host, and the application does not make any network requests: <<Confirm.>>
+## Level 5: The release
 
-- `--dart-define=ENV=staging --dart-define=API_HOST=example.invalid`: About displays both values, and the user list shows Offline: <<Confirm.>>
+Command:
 
-- Release build without an environment file on the phone (if the local host was unavailable, the list was empty and About explained why): <<Describe what you observed.>>
-
-## Level 4: Icon, Splash Screen, and App Name
-
-- App icon: <<Describe what the icon looks like.>> Adaptive icon (foreground + background color), including the Android 12 splash screen.
-- Application name: `Users` (`android:label`, `CFBundleDisplayName`).
-- INTERNET permission is declared in the main manifest. The debug manifest declares it automatically, but the release manifest does not. Without this permission, the release application cannot access the network and immediately displays the Offline state (suspected cause No. 2 in Question 6 of the lecture). <<Confirm that you removed and restored this permission.>>
-
-## Level 5: Release
-
-Build command:
-
-```bash
+```
 flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --dart-define-from-file=env/prod.json
 ```
 
 | File | Size |
 |---|---|
-| `app-arm64-v8a-release.apk` (release, split, obfuscated) | <<NN.N MB>> |
-| `app-debug.apk` (`flutter build apk --debug`) | <<NN.N MB>> |
+| app-arm64-v8a-release.apk (release, split, obfuscated) | 17.1 MB |
+| app-debug.apk (`flutter build apk --debug`) | 120.2 MB |
 
-The release APK is significantly smaller than the debug APK because it does not contain debugging information, the code is compiled using AOT, unused code is removed, and the APK is built for only one architecture.
+The release APK is much smaller than the debug one: it has no debug data, the code is compiled ahead of time, unused code is removed, and it contains only one architecture.
 
-### Debug Symbols
+### Symbols
 
-Archive location: `releases/1.0.1+2/` (arm64 APK and `symbols/` folder). The `symbols/` folder is included in `.gitignore`.
+Archive: `releases/1.0.1+2/` (arm64 APK and `symbols/`). The `symbols/` folder is in `.gitignore`.
 
-Without debug symbols, the stack trace in an obfuscated crash log contains unreadable names such as `package:users_api/... a.b.c` or memory addresses like `#00 abs 000000b4f1c8 virt 0000... _kDartIsolateSnapshotInstructions+0x...`.
+Without the symbols, a crash log from an obfuscated app contains only unreadable names such as `package:users_api/... a.b.c` or raw addresses like `#00 abs 000000b4f1c8 virt 0000... _kDartIsolateSnapshotInstructions+0x...`. This command turns them back into file and function names:
 
-To restore the original file and function names, use:
-
-```bash
+```
 flutter symbolize -i crash.txt -d releases/1.0.1+2/symbols
 ```
 
-Debug symbols are tied to a specific build. They cannot be used to de-obfuscate a different build.
+Symbols belong to one specific build and do not work for any other build.
 
-### Real Device Verification
+### Check on a real phone
 
-APK installed from a file using mobile data (not from the IDE):
+**Not done.** I have an iPhone, and a release APK installs only on Android, so I could not install it from a file on a real phone over mobile data. `screenshot_about_release.png` was not made. Not checked on a phone: first launch, airplane mode, Take photo with a denied permission, rotation, About `1.0.1 (2) · release · prod`.
 
-- [ ] First launch: <<Describe what happened.>>
-- [ ] Launch in airplane mode: the user list from Practice 12 is visible offline: <<Confirm.>>
-- [ ] Take photo with permission denied: <<Describe what happened.>>
-- [ ] Screen rotation: <<Describe what happened.>>
-- [ ] About: `1.0.1 (2) · release · prod · <<host>>`
+The `.aab` was built once (`flutter build appbundle --release --dart-define-from-file=env/prod.json`): `build/app/outputs/bundle/release/app-release.aab`. It cannot be installed on a phone; it is the upload format for the store, which then builds the APKs for each device.
 
-The `.aab` file was built once using:
+GitHub Release: https://github.com/zhanerke159/flutter/releases/tag/v1.0.1 (title `v1.0.1 (2): Try it on your phone`, with `app-arm64-v8a-release.apk` attached, 17.1 MB). Screenshot of the page: `screenshot_release_page.png`.
 
-```bash
-flutter build appbundle --release --dart-define-from-file=env/prod.json
-```
-
-Output: `build/app/outputs/bundle/release/app-release.aab`.
-
-An `.aab` file cannot be installed directly on a phone. It is the format used for uploading the application to the app store. Google Play generates the appropriate APK for each device.
-
-GitHub Release: <<Link to v1.0.1>>
-
-## Final Verification
+## Final checks
 
 - `flutter analyze`: <<0 issues>>
 - `dart format .`: <<clean>>
 - `flutter test`: <<green>>
-- `git log --all --diff-filter=A --name-only | grep -e jks -e key.properties` (PowerShell: `git log --all --diff-filter=A --name-only | Select-String -Pattern "jks|key.properties"`): <<No results / empty output>>
+- `git log --all --diff-filter=A --name-only | grep -e jks -e key.properties` (PowerShell: `git log --all --diff-filter=A --name-only | Select-String -Pattern "jks|key.properties"`): <<empty>>
