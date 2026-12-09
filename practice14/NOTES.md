@@ -1,7 +1,6 @@
 # NOTES.md — Practice 14: Ship It
 
-App: users (`kz.zhanerke.users`). Replace everything in `<<...>>` with your own result once you have done it, and delete this line.
-
+App: users (`kz.zhanerke.users`). 
 ## Level 1: Identity and version
 
 `version: 1.0.0+1` in pubspec.yaml has two halves:
