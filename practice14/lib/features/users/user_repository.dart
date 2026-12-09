@@ -26,7 +26,7 @@ class UserRepository {
       throw BadResponseException('users: $e');
     }
   }
-  
+
   Future<UsersResult> getAll() async {
     try {
       final fresh = await _fetch();

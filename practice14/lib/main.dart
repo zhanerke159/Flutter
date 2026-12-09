@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/api/api_client.dart';
+import 'core/api/fake_client.dart';
 import 'core/env.dart';
 import 'core/storage/secure_store.dart';
 import 'features/auth/auth_model.dart';
@@ -32,8 +33,9 @@ Future<void> main() async {
   final store = SecureStore();
   final token = await store.readToken(); // String?
 
-  // NOTE: ApiClient must accept `host` (needs a small change in api_client.dart).
-  final api = ApiClient(http.Client(), store, host: host);
+  // USE_FAKES=true: a client that answers from memory, no network at all.
+  final client = Env.useFakes ? fakeClient() : http.Client();
+  final api = ApiClient(client, store, host: host);
   final repo = UserRepository(api, UsersCache());
 
   runApp(

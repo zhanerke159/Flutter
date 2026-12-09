@@ -17,7 +17,7 @@ class SecureStore {
       try {
         await clear();
       } on PlatformException {
-        
+        // Storage can be unavailable (e.g. corrupted keystore); treat as "no token".
       }
       return null;
     }

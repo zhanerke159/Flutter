@@ -14,8 +14,8 @@ class AboutScreen extends StatelessWidget {
     final mode = kReleaseMode
         ? 'release'
         : kProfileMode
-            ? 'profile'
-            : 'debug';
+        ? 'profile'
+        : 'debug';
     // devHost is null in release, so this is the host the app really uses
     final host = context.watch<SettingsModel>().devHost ?? Env.host;
 

@@ -20,7 +20,7 @@ class ApiClient {
   final http.Client _client;
   final SecureStore _store;
   final String host;
-  
+
   Future<Map<String, String>> _headers() async => {
     'Accept': 'application/json',
     if (await _store.readToken() case final t?) 'Authorization': 'Bearer $t',
